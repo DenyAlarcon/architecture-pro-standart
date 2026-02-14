@@ -1,0 +1,40 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_TOP_DOWN()
+title Диаграмма компонентов (C4) - Сервис передачи ставок (MVP)
+
+Person(backOfficeDeposit, "Менеджер бэк-офиса депозитов", "Обновляет ставки в АБС")
+Person(bankCallOperator, "Оператор колл-центра банка", "Консультирует клиентов")
+Person(partnerCallOperator, "Оператор партнёрского колл-центра", "Консультирует клиентов")
+
+Container(absRates, "Реестр ставок в АБС", "Oracle, PL/SQL", "Источник актуальных ставок")
+Container(callCenterSystem, "Система колл-центра банка", "React + Spring Boot", "Показывает ставки оператору")
+Container(sftpServer, "SFTP-сервер банка", "SFTP", "Передача файлов партнёру")
+System_Ext(partnerCallCenterSystem, "Система партнёрского колл-центра", "Импортирует файл ставок")
+
+Container_Boundary(rateTransferService, "Сервис передачи ставок") {
+  Component(rateApi, "API выдачи ставок", "REST", "Отдает актуальные ставки внутреннему колл-центру")
+  Component(rateReader, "Компонент чтения ставок", "Service", "Читает актуальные ставки из АБС")
+  Component(fileBuilder, "Генератор файла ставок", "Batch", "Формирует файл ставок для партнёра")
+  Component(sftpPublisher, "Публикатор на SFTP", "Integration", "Загружает файл на SFTP")
+  Component(deliveryControl, "Контроль доставки", "Service", "Логи, статусы и повторные попытки")
+}
+
+Rel(backOfficeDeposit, absRates, "Обновляет ставки")
+
+Rel(callCenterSystem, rateApi, "Получает актуальные ставки", "HTTPS")
+Rel(bankCallOperator, callCenterSystem, "Использует ставки в консультации")
+
+Rel(rateApi, rateReader, "Запрашивает данные ставок")
+Rel(rateReader, absRates, "Читает актуальные ставки")
+
+Rel(fileBuilder, rateReader, "Получает набор актуальных ставок")
+Rel(sftpPublisher, fileBuilder, "Получает сформированный файл")
+Rel(sftpPublisher, sftpServer, "Загружает файл ставок", "SFTP")
+Rel(deliveryControl, sftpPublisher, "Контролирует загрузку и ретраи")
+
+Rel(partnerCallCenterSystem, sftpServer, "Получает файл ставок", "SFTP")
+Rel(partnerCallOperator, partnerCallCenterSystem, "Использует ставки в консультации")
+
+@enduml

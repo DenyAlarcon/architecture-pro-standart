@@ -1,0 +1,62 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_TOP_DOWN()
+title Диаграмма контейнеров (C4) - MVP открытия депозитов
+
+Person(client, "Клиент", "Подает заявку на депозит")
+Person(callOperator, "Оператор кол-центра", "Обрабатывает обращения")
+Person(backOfficeDeposit, "Менеджер бэк-офиса депозитов", "Обрабатывает заявки")
+Person(backOfficeCredit, "Менеджер бэк-офиса кредитов", "Согласует ставки")
+
+System_Ext(telco, "Телеком-оператор", "Доставка СМС")
+
+Container(site, "Сайт", "PHP, React", "Показ ставок и подача заявки")
+Container(callCenter, "Система кол-центра", "React, Spring Boot, PostgreSQL", "Обработка лидов")
+Container(smsGateway, "СМС-шлюз", "Gateway", "Отправка СМС")
+
+System_Boundary(ib, "Интернет-банк") {
+  Container(ibWeb, "Web-клиент", "ASP.NET MVC 4.5", "Интерфейс подачи заявки")
+  Container(ibDepositModule, "Модуль подачи заявки", ".NET Framework 4.5", "Формирует заявку и подтверждает операцию по СМС")
+}
+
+Container_Boundary(requestService, "Сервис заявок") {
+  Container(requestApi, "API заявок", ".NET/Java", "Принимает заявки и статусы")
+  Container(requestWorker, "Интеграционный worker", "Worker", "Асинхронная передача заявок в АБС")
+  ContainerDb(requestDb, "БД сервиса заявок", "MS SQL", "Заявки и статусы")
+}
+
+System_Boundary(abs, "АБС") {
+  Container(absWorkplace, "Рабочее место бэк-офиса", "Delphi", "Работа с заявками")
+  Container(absDepositFlow, "Модуль обработки депозитов", "PL/SQL", "Подтверждение заявки и открытие депозита")
+  Container(absRates, "Реестр ставок", "PL/SQL", "Централизованное ведение ставок")
+  ContainerDb(absDb, "БД АБС", "Oracle", "Операционные данные")
+}
+
+Rel(client, site, "Подает заявку", "HTTPS")
+Rel(client, ibWeb, "Подает заявку", "HTTPS")
+Rel(ibWeb, ibDepositModule, "Передает данные заявки", "HTTPS")
+Rel(ibDepositModule, smsGateway, "Запрос СМС-кода", "HTTPS")
+
+Rel(site, requestApi, "Передает заявку", "HTTPS")
+Rel(ibDepositModule, requestApi, "Передает заявку", "HTTPS")
+Rel(requestApi, requestDb, "Чтение/запись", "SQL")
+Rel(requestApi, requestWorker, "Передает в обработку", "in-process")
+Rel(requestWorker, absDepositFlow, "Передает заявку (асинхронно)", "HTTPS/Queue")
+
+Rel(backOfficeDeposit, absWorkplace, "Обрабатывает заявку")
+Rel(backOfficeCredit, absWorkplace, "Согласует ставку")
+Rel(absWorkplace, absDepositFlow, "Подтверждает условия")
+Rel(absWorkplace, absRates, "Управляет ставками")
+Rel(absDepositFlow, absDb, "Чтение/запись", "SQL")
+Rel(absRates, absDb, "Чтение/запись", "SQL")
+
+Rel(absDepositFlow, requestWorker, "Передает статус", "HTTPS/Queue")
+Rel(requestWorker, smsGateway, "Инициирует СМС-уведомление", "HTTPS")
+Rel(smsGateway, telco, "Отправляет СМС", "SMPP/HTTPS")
+Rel(telco, client, "Доставляет СМС", "SMS")
+
+Rel(requestWorker, callCenter, "Создает лид с сайта", "HTTPS")
+Rel(callOperator, callCenter, "Обрабатывает лид")
+
+@enduml

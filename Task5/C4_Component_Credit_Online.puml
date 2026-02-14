@@ -1,0 +1,56 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_TOP_DOWN()
+title Диаграмма компонентов (C4) - Сервис кредитных заявок
+
+Person(client, "Клиент", "Подает заявку")
+Person(branchManager, "Сотрудник отделения", "Работает с заявкой в АБС")
+
+Container(site, "Сайт", "PHP + React", "Канал подачи заявки")
+Container(ib, "Интернет-банк", "ASP.NET MVC 4.5", "Канал подачи заявки")
+Container(creditConveyor, "Кредитный конвейер", "Camunda + Oracle", "Обработка кредитных заявок")
+Container(scoring, "Система скоринга", "Python + Flask", "Расчет скоринга")
+Container(abs, "АБС", "Delphi + Oracle", "Работа отделения")
+Container(smsGateway, "СМС-шлюз", "Gateway", "Отправка СМС")
+
+System_Ext(bki, "Бюро кредитных историй", "Внешний источник данных")
+System_Ext(telco, "Телеком-оператор", "Доставка СМС")
+
+Container_Boundary(creditAppService, "Сервис кредитных заявок") {
+  Component(channelApi, "API каналов", "REST", "Принимает заявки из сайта и интернет-банка")
+  Component(appOrchestrator, "Оркестратор заявок", "Service", "Маршрутизирует заявки и статусы")
+  Component(preapprovalEngine, "Сервис предодобрений", "Batch/Service", "Формирует и обновляет предодобренные предложения")
+  Component(conveyorGateway, "Интеграция с Кредитным конвейером", "Integration", "Передает заявки и получает статусы")
+  Component(absSync, "Синхронизация с АБС", "Integration", "Передает данные заявки и статусы в АБС")
+  Component(notifyService, "Сервис уведомлений", "Service", "Отправляет СМС по статусам")
+  ComponentDb(appDb, "Хранилище заявок", "MS SQL", "Заявки, статусы, предодобрения")
+}
+
+Rel(client, site, "Подает заявку")
+Rel(client, ib, "Подает заявку")
+Rel(site, channelApi, "Передает заявку", "HTTPS")
+Rel(ib, channelApi, "Передает заявку", "HTTPS")
+
+Rel(channelApi, appOrchestrator, "Передает заявку")
+Rel(appOrchestrator, appDb, "Чтение/запись", "SQL")
+
+Rel(appOrchestrator, conveyorGateway, "Отправляет заявку")
+Rel(conveyorGateway, creditConveyor, "Создает/обновляет заявку", "HTTPS")
+Rel(creditConveyor, scoring, "Запрашивает скоринг", "HTTPS")
+Rel(scoring, bki, "Получает данные БКИ", "HTTPS")
+
+Rel(preapprovalEngine, scoring, "Фоновый расчет предодобрений", "HTTPS")
+Rel(preapprovalEngine, appDb, "Записывает предодобрения", "SQL")
+
+Rel(conveyorGateway, appOrchestrator, "Передает статус заявки")
+Rel(appOrchestrator, absSync, "Передает данные в АБС")
+Rel(absSync, abs, "Синхронизирует заявку и статус", "HTTPS/Queue")
+Rel(branchManager, abs, "Продолжает работу с заявкой")
+
+Rel(appOrchestrator, notifyService, "Событие изменения статуса")
+Rel(notifyService, smsGateway, "Инициирует отправку СМС", "HTTPS")
+Rel(smsGateway, telco, "Отправляет СМС", "SMPP/HTTPS")
+Rel(telco, client, "Доставляет СМС")
+
+@enduml
