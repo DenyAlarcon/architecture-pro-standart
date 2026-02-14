@@ -1,0 +1,38 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_LEFT_RIGHT()
+title Диаграмма контекста (C4) - MVP открытия депозитов
+
+Person(client, "Клиент", "Подает заявку на депозит")
+Person(callOperator, "Оператор кол-центра", "Обрабатывает обращения клиентов")
+Person(backOfficeDeposit, "Менеджер бэк-офиса депозитов", "Обрабатывает заявки в MVP")
+Person(backOfficeCredit, "Менеджер бэк-офиса кредитов", "Участвует в согласовании ставки")
+
+System(site, "Сайт", "Показ ставок и подача заявки")
+System(ib, "Интернет-банк", "Подача заявки с СМС-подтверждением")
+System(requestService, "Сервис заявок", "Маршрутизация заявок и статусов")
+System(abs, "АБС", "Обработка заявок и ведение ставок")
+System(callCenter, "Система кол-центра", "Работа с лидами и звонками")
+System(smsGateway, "СМС-шлюз", "Отправка СМС")
+
+System_Ext(telco, "Телеком-оператор", "Доставка СМС")
+
+Rel(client, site, "Подает заявку на депозит")
+Rel(client, ib, "Подает заявку на депозит")
+Rel(site, requestService, "Передает заявку")
+Rel(ib, requestService, "Передает заявку")
+
+Rel(requestService, callCenter, "Создает обращение")
+Rel(callOperator, callCenter, "Обрабатывает обращение")
+
+Rel(requestService, abs, "Передает заявку (асинхронно)")
+Rel(backOfficeDeposit, abs, "Обрабатывает заявку")
+Rel(backOfficeCredit, abs, "Участвует в согласовании ставки")
+
+Rel(abs, requestService, "Передает статус заявки")
+Rel(requestService, smsGateway, "Инициирует отправку СМС")
+Rel(smsGateway, telco, "Отправляет СМС")
+Rel(telco, client, "Доставляет СМС")
+
+@enduml

@@ -1,0 +1,39 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_LEFT_RIGHT()
+title Диаграмма контекста (C4) - Онлайн-заявка на кредит
+
+Person(client, "Клиент", "Подает кредитную заявку")
+Person(branchManager, "Сотрудник отделения", "Продолжает работу с заявкой в АБС")
+
+System(site, "Сайт", "Подача кредитной заявки новым клиентом")
+System(ib, "Интернет-банк", "Подача кредитной заявки клиентом банка")
+System(creditAppService, "Сервис кредитных заявок", "Маршрутизация заявок и статусов")
+System(creditConveyor, "Кредитный конвейер", "Обработка кредитных заявок")
+System(scoring, "Система кредитного скоринга", "Расчет скоринга")
+System(abs, "АБС", "Работа сотрудника отделения и учет операций")
+System(smsGateway, "СМС-шлюз", "Отправка СМС")
+
+System_Ext(bki, "Бюро кредитных историй", "Внешний источник данных")
+System_Ext(telco, "Телеком-оператор", "Доставка СМС")
+
+Rel(client, site, "Подает заявку на кредит")
+Rel(client, ib, "Подает заявку на кредит")
+
+Rel(site, creditAppService, "Передает заявку")
+Rel(ib, creditAppService, "Передает заявку")
+
+Rel(creditAppService, creditConveyor, "Передает заявку (асинхронно)")
+Rel(creditConveyor, scoring, "Запрашивает скоринг")
+Rel(scoring, bki, "Запрашивает данные БКИ")
+
+Rel(creditConveyor, creditAppService, "Передает статус заявки")
+Rel(creditAppService, abs, "Синхронизирует заявку и статус")
+Rel(branchManager, abs, "Продолжает работу с заявкой")
+
+Rel(creditAppService, smsGateway, "Инициирует СМС-уведомление")
+Rel(smsGateway, telco, "Отправляет СМС")
+Rel(telco, client, "Доставляет СМС")
+
+@enduml
